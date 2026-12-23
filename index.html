@@ -79,7 +79,8 @@
             <button class="button button-secondary" id="back-button" type="button"><span aria-hidden="true">←</span> Lodge</button>
           </div>
         </div>
-        <div class="ride-overlay" id="ride-overlay" hidden>
+        <div class="ride-overlay" id="ride-overlay" role="dialog" aria-modal="true"
+          aria-labelledby="overlay-title" hidden>
           <p class="eyebrow" id="overlay-eyebrow">RIDE PAUSED</p>
           <h2 id="overlay-title">Catch your breath.</h2>
           <p id="overlay-copy">Press Space or resume when you're ready.</p>
