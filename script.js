@@ -1232,7 +1232,7 @@
       instructionsButton.focus();
       return;
     }
-    if (event.key.toLowerCase() === "r" && game.ended) {
+    if (event.key.toLowerCase() === "r" && game.active) {
       event.preventDefault();
       startLevel(game.currentLevel);
       return;

@@ -568,6 +568,20 @@ h1 span { color: #e9b38b; font-weight: 400; }
   .ride-hud { width: min(330px, 36vw); }
 }
 
+@media (min-width: 1081px) and (min-height: 650px) {
+  .ride-hud {
+    max-height: calc(100vh - 150px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .ride-heading h2 {
+    max-width: 520px;
+  }
+  .speed-button {
+    min-width: 40px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
