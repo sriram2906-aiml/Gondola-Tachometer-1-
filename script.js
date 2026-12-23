@@ -28,6 +28,7 @@
   const fastButton = document.querySelector("#fast-button");
   const slowButton = document.querySelector("#slow-button");
   const pauseButton = document.querySelector("#pause-button");
+  const pressedKeys = new Set();
   const rideControls = { heldDirection: 0 };
   const hazardPositions = [0.28, 0.55, 0.82];
   const game = {
@@ -395,6 +396,142 @@
       drawPlayerCar();
     } else {
       drawControlPanel();
+    }
+  }
+
+  function getSpeedZone(speed = game.speed) {
+    if (speed < 20 || speed > 80) return "red";
+    if (speed < 35 || speed > 65) return "yellow";
+    return "green";
+  }
+
+  function updateRideUI() {
+    const zone = getSpeedZone();
+    speedValue.textContent = Math.round(game.speed);
+    speedGauge.setAttribute("aria-valuenow", String(Math.round(game.speed)));
+    gaugeMarker.style.left = `${game.speed}%`;
+    zoneValue.textContent = `${zone.toUpperCase()} ZONE`;
+    zoneValue.dataset.zone = zone;
+    scoreValue.textContent = String(Math.floor(game.score)).padStart(4, "0");
+    const seconds = Math.max(0, Math.ceil(game.timeLeft));
+    timerValue.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    livesValue.textContent = `${"♥ ".repeat(game.lives).trim()}${game.lives ? "" : "—"}`;
+  }
+
+  function setRideStatus(message, tone = "") {
+    rideStatus.textContent = message;
+    rideStatus.dataset.tone = tone;
+  }
+
+  function setRideOverlay({ eyebrow, title, copy, ended = false }) {
+    overlayEyebrow.textContent = eyebrow;
+    overlayTitle.textContent = title;
+    overlayCopy.textContent = copy;
+    resumeButton.hidden = ended;
+    restartButton.hidden = !ended;
+    rideOverlay.hidden = false;
+  }
+
+  function finishGame(won) {
+    game.ended = true;
+    game.paused = false;
+    rideControls.heldDirection = 0;
+    setRideOverlay({
+      eyebrow: won ? "SUMMIT REACHED" : "RIDE OVER",
+      title: won ? "You made it up." : "The line needs a reset.",
+      copy: won
+        ? `Final score: ${Math.floor(game.score)}. You kept the cable moving all the way to the summit.`
+        : `Final score: ${Math.floor(game.score)}. Keep your speed in the green when you cross the marked supports.`,
+      ended: true
+    });
+    updateRideUI();
+    restartButton.focus();
+  }
+
+  function updateGame(delta) {
+    if (!game.active || game.paused || game.ended) return;
+
+    const positiveKey = pressedKeys.has("ArrowUp") || pressedKeys.has("ArrowRight");
+    const negativeKey = pressedKeys.has("ArrowDown") || pressedKeys.has("ArrowLeft");
+    const direction = positiveKey ? 1 : negativeKey ? -1 : rideControls.heldDirection;
+    game.speed = Math.max(0, Math.min(100, game.speed + direction * 26 * delta));
+    game.sway = 2 + Math.max(0, Math.abs(game.speed - 50) - 12) * 0.42;
+    game.wheelRotation += delta * (0.25 + game.speed * 0.055);
+    game.timeLeft = Math.max(0, game.timeLeft - delta);
+
+    const zone = getSpeedZone();
+    game.score += (zone === "green" ? 10 : zone === "yellow" ? 3 : 0) * delta;
+    const previousProgress = game.progress;
+    game.progress = Math.min(1, game.progress + (game.speed / 50 / 85) * delta);
+
+    for (let index = 0; index < hazardPositions.length; index += 1) {
+      const position = hazardPositions[index];
+      if (game.passedHazards.has(index) || previousProgress > position || game.progress < position) continue;
+
+      const player = getPlayerPosition(position);
+      const playerBounds = {
+        x: player.x - player.width / 2,
+        y: player.y - player.height * 0.68,
+        width: player.width,
+        height: player.height * 0.68
+      };
+      const obstacleX = trackX(position);
+      const obstacleBounds = {
+        x: obstacleX - 5,
+        y: cableY(obstacleX) - 2,
+        width: 10,
+        height: 20
+      };
+      if (!rectanglesOverlap(playerBounds, obstacleBounds)) continue;
+
+      game.passedHazards.add(index);
+      if (getSpeedZone() === "red") {
+        game.lives -= 1;
+        game.score = Math.max(0, game.score - 75);
+        game.speed = Math.max(25, game.speed * 0.68);
+        setRideStatus(`Cable strike at support ${index + 1}. Slow down and steady the car.`, "danger");
+        if (game.lives === 0) {
+          finishGame(false);
+          return;
+        }
+      } else {
+        game.score += 100;
+        setRideStatus(`Support ${index + 1} cleared safely. +100 points.`, "success");
+      }
+    }
+
+    if (game.progress >= 1) {
+      finishGame(true);
+      return;
+    }
+    if (game.timeLeft <= 0) {
+      finishGame(false);
+      return;
+    }
+    updateRideUI();
+  }
+
+  function adjustSpeed(amount) {
+    if (!game.active || game.paused || game.ended) return;
+    game.speed = Math.max(0, Math.min(100, game.speed + amount));
+    updateRideUI();
+  }
+
+  function setPaused(paused) {
+    if (!game.active || game.ended || game.paused === paused) return;
+    game.paused = paused;
+    rideControls.heldDirection = 0;
+    pressedKeys.clear();
+    if (paused) {
+      setRideOverlay({
+        eyebrow: "RIDE PAUSED",
+        title: "Catch your breath.",
+        copy: "Your score and timer are safe. Resume when you’re ready."
+      });
+      resumeButton.focus();
+    } else {
+      rideOverlay.hidden = true;
+      pauseButton.focus();
     }
   }
 
