@@ -10,6 +10,40 @@
   const instructionsPlay = document.querySelector("#instructions-play");
   const backButton = document.querySelector("#back-button");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const speedValue = document.querySelector("#speed-value");
+  const speedGauge = document.querySelector("#speed-gauge");
+  const gaugeMarker = document.querySelector("#gauge-marker");
+  const zoneValue = document.querySelector("#zone-value");
+  const scoreValue = document.querySelector("#score-value");
+  const timerValue = document.querySelector("#timer-value");
+  const livesValue = document.querySelector("#lives-value");
+  const rideStatus = document.querySelector("#ride-status");
+  const rideOverlay = document.querySelector("#ride-overlay");
+  const overlayEyebrow = document.querySelector("#overlay-eyebrow");
+  const overlayTitle = document.querySelector("#overlay-title");
+  const overlayCopy = document.querySelector("#overlay-copy");
+  const resumeButton = document.querySelector("#resume-button");
+  const restartButton = document.querySelector("#restart-button");
+  const overlayBackButton = document.querySelector("#overlay-back-button");
+  const fastButton = document.querySelector("#fast-button");
+  const slowButton = document.querySelector("#slow-button");
+  const pauseButton = document.querySelector("#pause-button");
+  const rideControls = { heldDirection: 0 };
+  const hazardPositions = [0.28, 0.55, 0.82];
+  const game = {
+    active: false,
+    paused: false,
+    ended: false,
+    speed: 50,
+    progress: 0,
+    timeLeft: 130,
+    score: 0,
+    lives: 3,
+    elapsed: 0,
+    sway: 2,
+    wheelRotation: 0,
+    passedHazards: new Set()
+  };
 
   let width = 0;
   let height = 0;

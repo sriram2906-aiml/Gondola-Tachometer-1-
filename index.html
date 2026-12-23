@@ -40,13 +40,53 @@
 
       <section class="ride-screen" id="ride-screen" aria-labelledby="ride-title" hidden>
         <div class="ride-heading">
-          <p class="eyebrow"><span class="eyebrow-line"></span> THE SCENIC ROUTE</p>
-          <h2 id="ride-title">Take it all in.</h2>
-          <p>Your mountain ride is underway.</p>
+          <p class="eyebrow"><span class="eyebrow-line"></span> SUMMIT LINE · LIVE</p>
+          <h2 id="ride-title">Keep it<br>in the green.</h2>
+          <p>Balance your speed. Watch the cable.</p>
         </div>
-        <button class="button button-secondary back-button" id="back-button" type="button">
-          <span aria-hidden="true">←</span> Back to the lodge
-        </button>
+        <div class="ride-hud" aria-label="Ride dashboard">
+          <div class="hud-stats">
+            <div><span class="hud-label">SCORE</span><strong id="score-value">0000</strong></div>
+            <div><span class="hud-label">TIME</span><strong id="timer-value">2:10</strong></div>
+            <div><span class="hud-label">CABLE</span><strong id="lives-value">♥ ♥ ♥</strong></div>
+          </div>
+          <div class="speed-readout">
+            <span class="hud-label">LINE SPEED</span>
+            <output id="speed-value" aria-live="polite">50</output><span class="speed-unit">km/h</span>
+            <span class="zone-readout" id="zone-value">GREEN ZONE</span>
+          </div>
+          <div class="speed-gauge" role="meter" aria-label="Cable car speed" aria-valuemin="0"
+            aria-valuemax="100" aria-valuenow="50" id="speed-gauge">
+            <div class="gauge-track">
+              <span class="gauge-zone gauge-red"></span>
+              <span class="gauge-zone gauge-yellow"></span>
+              <span class="gauge-zone gauge-green"></span>
+              <span class="gauge-zone gauge-yellow"></span>
+              <span class="gauge-zone gauge-red"></span>
+              <span class="gauge-marker" id="gauge-marker"></span>
+            </div>
+            <div class="gauge-labels"><span>0</span><span>SAFE 35–65</span><span>100</span></div>
+          </div>
+          <div class="speed-controls">
+            <button class="speed-button" id="slow-button" type="button" aria-label="Decrease speed">−</button>
+            <span>ADJUST SPEED</span>
+            <button class="speed-button" id="fast-button" type="button" aria-label="Increase speed">+</button>
+          </div>
+          <p class="control-hint">← / ↓ SLOW DOWN <span>·</span> ↑ / → SPEED UP <span>·</span> SPACE PAUSE</p>
+          <p class="ride-status" id="ride-status" role="status" aria-live="polite">Hold a steady speed through the marked cable supports.</p>
+          <div class="ride-buttons">
+            <button class="button button-secondary" id="pause-button" type="button">Pause ride</button>
+            <button class="button button-secondary" id="back-button" type="button"><span aria-hidden="true">←</span> Lodge</button>
+          </div>
+        </div>
+        <div class="ride-overlay" id="ride-overlay" hidden>
+          <p class="eyebrow" id="overlay-eyebrow">RIDE PAUSED</p>
+          <h2 id="overlay-title">Catch your breath.</h2>
+          <p id="overlay-copy">Press Space or resume when you're ready.</p>
+          <button class="button button-primary" id="resume-button" type="button">Resume ride</button>
+          <button class="button button-secondary" id="restart-button" type="button" hidden>Ride again</button>
+          <button class="button button-secondary" id="overlay-back-button" type="button">Back to lodge</button>
+        </div>
       </section>
 
       <section class="instructions-screen" id="instructions-screen" role="dialog"
@@ -55,8 +95,8 @@
           <button class="close-button" id="close-instructions" type="button" aria-label="Close instructions">×</button>
           <p class="eyebrow"><span class="eyebrow-line"></span> BEFORE YOU BOARD</p>
           <h2 id="instructions-title">The ride is<br>the whole point.</h2>
-          <p>Settle in and watch the mountain go by. The gondolas glide along the cable while the station wheels turn overhead.</p>
-          <p>No rush, no tricky controls — just a little alpine daydream.</p>
+          <p>Keep your speed in the green zone (35–65 km/h) for the smoothest ride. The marked cable supports get dangerous at speeds in the red.</p>
+          <p>Use the + / − buttons or arrow keys to adjust speed. Hold steady, watch your cable, and reach the summit before time runs out. Space pauses the ride.</p>
           <button class="button button-primary" id="instructions-play" type="button">
             <span>Sounds good</span><span class="button-arrow" aria-hidden="true">↗</span>
           </button>
