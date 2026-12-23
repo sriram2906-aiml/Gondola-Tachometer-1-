@@ -11,9 +11,10 @@
     {
       id: 2, name: "Cable Balance", difficulty: "NORMAL", target: 45, deadline: 66, reward: 200,
       wheels: [48, 57], drift: [0.12, -0.15], redline: 84, warningAt: 73, safeBalance: 31, wind: 10,
-      balance: true, balanceStart: 28, water: false, storm: false, cloudSpeed: 0.032, theme: "wind",
+      balance: true, balanceStart: 28, water: true, waterStep: 0.1, lowerThresholds: [],
+      storm: false, cloudSpeed: 0.032, theme: "wind",
       objective: "Keep both wheels safe and the cable balanced for 45 seconds.",
-      description: "Two linked wheels · crosswind · steer against the gusts.",
+      description: "Two linked wheels · crosswind · water rises every 10 seconds.",
       objectiveLabel: "SAFE & BALANCED"
     },
     {
@@ -723,8 +724,8 @@
     rideObjective.textContent = level.objective;
     adjustLabel.textContent = `ADJUST FLYWHEEL ${game.selectedWheel + 1}`;
     controlHint.textContent = level.balance
-      ? "↑ / ↓ SPEED · ← / → BALANCE · 1–5 SELECT · SPACE PAUSE"
-      : "↑ / ↓ SPEED · SPACE PAUSE";
+      ? "↑ / ↓ SPEED · ← / → BALANCE · 1–5 SELECT · R RESTART · SPACE PAUSE"
+      : "↑ / ↓ SPEED · R RESTART · SPACE PAUSE";
     wheelTabs.querySelectorAll(".wheel-tab").forEach((tab, index) => {
       tab.setAttribute("aria-pressed", String(index === game.selectedWheel));
       const speed = tab.querySelector("span:last-child");
@@ -734,7 +735,7 @@
     });
 
     const selectedSubmerged = isSubmerged(game.selectedWheel);
-    leverControls.hidden = !level.water;
+    leverControls.hidden = !level.water || level.id === 2;
     lowerLever.classList.toggle("active", wheel.lever === "lower" && !selectedSubmerged);
     upperLever.classList.toggle("active", wheel.lever === "upper");
     lowerLever.disabled = selectedSubmerged;
@@ -1221,11 +1222,19 @@
     controls.balance = 0;
     pressedKeys.clear();
   });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && game.active && !game.paused && !game.ended) setPaused(true);
+  });
 
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !instructionsScreen.hidden) {
       instructionsScreen.hidden = true;
       instructionsButton.focus();
+      return;
+    }
+    if (event.key.toLowerCase() === "r" && game.ended) {
+      event.preventDefault();
+      startLevel(game.currentLevel);
       return;
     }
     if (!game.active || game.ended) return;
