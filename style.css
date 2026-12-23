@@ -3,14 +3,14 @@
 :root {
   color-scheme: dark;
   font-family: "DM Sans", sans-serif;
-  color: #3d310e;
+  color: #f7f5ef;
   background: #101b2c;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   --cream: #f7f5ef;
-  --muted: #161b1f;
+  --muted: #bec7ce;
   --orange: #e7a36e;
 }
 
@@ -242,7 +242,8 @@ h1 span { color: #e9b38b; font-weight: 400; }
 .ride-screen { position: absolute; inset: 0; animation: fade-in .6s ease both; }
 .ride-heading { position: absolute; top: 50%; left: 8%; transform: translateY(-50%); }
 
-.ride-screen[hidden], .menu-screen[hidden], .instructions-screen[hidden] { display: none; }
+.ride-screen[hidden], .menu-screen[hidden], .level-select-screen[hidden], .instructions-screen[hidden],
+.ride-hud [hidden], .ride-overlay [hidden] { display: none; }
 .ride-heading .eyebrow { margin-bottom: 15px; }
 .ride-heading h2 { color: var(--cream); font-size: clamp(46px, 5.3vw, 72px); line-height: .98; }
 .ride-heading > p:last-child { color: var(--muted); font-size: 13px; }
