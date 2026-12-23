@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b2c">
+    <meta name="description" content="Take in the mountain views at Gondola Tachometer.">
+    <title>Gondola Tachometer — A Mountain Cableway</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <canvas id="mountain-canvas" aria-label="Animated mountain cableway with moving gondola cars">
+        Your browser does not support HTML canvas.
+      </canvas>
+
+      <header class="topbar" aria-label="Game header">
+        <a class="wordmark" href="#" aria-label="Gondola Tachometer home">
+          <span class="wordmark-icon" aria-hidden="true">G</span>
+          <span>ALPINE <span class="wordmark-light">TRANSIT</span></span>
+        </a>
+        <span class="season-label"><span class="status-dot"></span> HIGH ALPINE · EST. 1987</span>
+      </header>
+
+      <section class="menu-screen" id="menu-screen" aria-labelledby="game-title">
+        <p class="eyebrow"><span class="eyebrow-line"></span> YOUR MOUNTAIN, YOUR PACE</p>
+        <h1 id="game-title">Gondola<br><span>Tachometer</span></h1>
+        <p class="intro-copy">A little fresh air. A lot of mountain.<br>Take the scenic route.</p>
+        <div class="menu-actions">
+          <button class="button button-primary" id="play-button" type="button">
+            <span>Ride the gondola</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button class="button button-secondary" id="instructions-button" type="button">
+            <span class="play-icon" aria-hidden="true">▶</span> How to ride
+          </button>
+        </div>
+        <p class="menu-footnote"><span aria-hidden="true">✳</span> THE LONG WAY UP IS THE BEST WAY</p>
+      </section>
+
+      <section class="ride-screen" id="ride-screen" aria-labelledby="ride-title" hidden>
+        <div class="ride-heading">
+          <p class="eyebrow"><span class="eyebrow-line"></span> THE SCENIC ROUTE</p>
+          <h2 id="ride-title">Take it all in.</h2>
+          <p>Your mountain ride is underway.</p>
+        </div>
+        <button class="button button-secondary back-button" id="back-button" type="button">
+          <span aria-hidden="true">←</span> Back to the lodge
+        </button>
+      </section>
+
+      <section class="instructions-screen" id="instructions-screen" role="dialog"
+        aria-modal="true" aria-labelledby="instructions-title" hidden>
+        <div class="instructions-card">
+          <button class="close-button" id="close-instructions" type="button" aria-label="Close instructions">×</button>
+          <p class="eyebrow"><span class="eyebrow-line"></span> BEFORE YOU BOARD</p>
+          <h2 id="instructions-title">The ride is<br>the whole point.</h2>
+          <p>Settle in and watch the mountain go by. The gondolas glide along the cable while the station wheels turn overhead.</p>
+          <p>No rush, no tricky controls — just a little alpine daydream.</p>
+          <button class="button button-primary" id="instructions-play" type="button">
+            <span>Sounds good</span><span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </section>
+
+      <footer class="footer-note"><span>46° 51′ 08″ N</span><span class="footer-divider">/</span><span>THE SUMMIT LINE</span></footer>
+    </main>
+  </body>
+</html>

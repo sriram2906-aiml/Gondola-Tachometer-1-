@@ -1,0 +1,325 @@
+(() => {
+  const canvas = document.querySelector("#mountain-canvas");
+  const ctx = canvas.getContext("2d");
+  const menuScreen = document.querySelector("#menu-screen");
+  const rideScreen = document.querySelector("#ride-screen");
+  const instructionsScreen = document.querySelector("#instructions-screen");
+  const playButton = document.querySelector("#play-button");
+  const instructionsButton = document.querySelector("#instructions-button");
+  const closeInstructions = document.querySelector("#close-instructions");
+  const instructionsPlay = document.querySelector("#instructions-play");
+  const backButton = document.querySelector("#back-button");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  let width = 0;
+  let height = 0;
+  let pixelRatio = 1;
+  let animationFrame = 0;
+  let lastFrame = 0;
+  let time = 0;
+
+  function resizeCanvas() {
+    const bounds = canvas.getBoundingClientRect();
+    pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    width = bounds.width;
+    height = bounds.height;
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    drawScene();
+  }
+
+  function polygon(points, fill) {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i += 1) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  function drawMountain(points, color, snow = false) {
+    polygon(points, color);
+    if (!snow) return;
+    const peak = points.reduce((highest, point) => point[1] < highest[1] ? point : highest, points[0]);
+    const snowSize = Math.min(width, height) * 0.075;
+    polygon([
+      [peak[0] - snowSize, peak[1] + snowSize * 1.18],
+      [peak[0], peak[1]],
+      [peak[0] + snowSize * 0.88, peak[1] + snowSize * 1.22],
+      [peak[0] + snowSize * 0.34, peak[1] + snowSize * 0.9],
+      [peak[0] + snowSize * 0.07, peak[1] + snowSize * 1.05],
+      [peak[0] - snowSize * 0.18, peak[1] + snowSize * 0.77]
+    ], "rgba(231, 236, 232, .72)");
+  }
+
+  function drawPine(x, ground, scale, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x - scale * 0.035, ground - scale * 0.18, scale * 0.07, scale * 0.2);
+    for (let layer = 0; layer < 3; layer += 1) {
+      const top = ground - scale * (0.32 + layer * 0.19);
+      const halfWidth = scale * (0.13 - layer * 0.025);
+      polygon([[x, top], [x - halfWidth, top + scale * 0.22], [x + halfWidth, top + scale * 0.22]], color);
+    }
+  }
+
+  function cableY(x) {
+    const startX = width * 0.2;
+    const startY = height * 0.32;
+    const endX = width * 1.06;
+    const endY = height * 0.15;
+    const progress = Math.max(0, Math.min(1, (x - startX) / (endX - startX)));
+    return startY + (endY - startY) * progress;
+  }
+
+  function drawWheel(x, y, radius, rotation) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    ctx.strokeStyle = "rgba(37, 45, 54, .9)";
+    ctx.lineWidth = Math.max(2, radius * 0.14);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(221, 193, 159, .9)";
+    ctx.lineWidth = Math.max(1, radius * 0.055);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.68, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(239, 223, 199, .72)";
+    ctx.lineWidth = Math.max(1, radius * 0.045);
+    for (let spoke = 0; spoke < 8; spoke += 1) {
+      ctx.rotate(Math.PI / 4);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(radius * 0.85, 0);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#dec7a9";
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawCableway() {
+    const firstX = width * 0.17;
+    const lastX = width * 1.08;
+    const startY = cableY(firstX);
+    const endY = cableY(lastX);
+    const wheelRadius = Math.max(9, Math.min(width, height) * 0.018);
+    const wheelX = width * 0.83;
+    const wheelY = cableY(wheelX) + wheelRadius + 6;
+
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(27, 38, 48, .56)";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(firstX, startY + 2);
+    ctx.lineTo(lastX, endY + 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(216, 205, 184, .8)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(firstX, startY);
+    ctx.lineTo(lastX, endY);
+    ctx.stroke();
+
+    drawWheel(wheelX, wheelY, wheelRadius, time * 0.75);
+    ctx.fillStyle = "rgba(35, 44, 51, .88)";
+    ctx.fillRect(wheelX - wheelRadius * 1.5, wheelY - wheelRadius - 16, wheelRadius * 3, 10);
+    ctx.fillRect(wheelX - wheelRadius * 1.1, wheelY - wheelRadius - 24, wheelRadius * 2.2, 9);
+
+    const carCount = width < 600 ? 3 : 4;
+    for (let car = 0; car < carCount; car += 1) {
+      const progress = ((time * 0.035 + car / carCount) % 1);
+      const x = width * (0.23 + progress * 0.72);
+      const y = cableY(x);
+      const carWidth = Math.max(30, Math.min(width, height) * 0.058);
+      const carHeight = carWidth * 0.73;
+      const bob = Math.sin(time * 1.6 + car * 2) * 1.5;
+
+      ctx.strokeStyle = "rgba(31, 39, 45, .8)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, y + carHeight * 0.43 + bob);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(x, y + carHeight * 0.43 + bob);
+      ctx.fillStyle = car % 3 === 1 ? "#d88961" : "#dfd4bf";
+      ctx.strokeStyle = "rgba(39, 48, 56, .9)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-carWidth / 2, 0);
+      ctx.lineTo(-carWidth * 0.42, -carHeight * 0.49);
+      ctx.quadraticCurveTo(0, -carHeight * 0.68, carWidth * 0.42, -carHeight * 0.49);
+      ctx.lineTo(carWidth / 2, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "rgba(50, 76, 91, .86)";
+      ctx.fillRect(-carWidth * 0.32, -carHeight * 0.43, carWidth * 0.2, carHeight * 0.26);
+      ctx.fillRect(carWidth * 0.12, -carHeight * 0.43, carWidth * 0.2, carHeight * 0.26);
+      ctx.fillStyle = "rgba(247, 239, 221, .72)";
+      ctx.fillRect(-carWidth * 0.35, 1, carWidth * 0.7, 2);
+      ctx.restore();
+    }
+  }
+
+  function drawControlPanel() {
+    const compact = width < 760;
+    const panelWidth = compact ? 112 : 142;
+    const panelHeight = compact ? 49 : 57;
+    const x = width - panelWidth - (compact ? 17 : 35);
+    const y = height - panelHeight - (compact ? 62 : 54);
+
+    ctx.fillStyle = "rgba(20, 32, 45, .6)";
+    ctx.strokeStyle = "rgba(246, 238, 221, .27)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(x, y, panelWidth, panelHeight, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(247, 245, 239, .61)";
+    ctx.font = "600 7px 'DM Sans', sans-serif";
+    ctx.letterSpacing = "1px";
+    ctx.fillText("LINE SPEED", x + 12, y + 16);
+    ctx.fillText("WHEEL", x + panelWidth * 0.61, y + 16);
+
+    const speed = 5 + Math.sin(time * 0.45) * 0.25;
+    ctx.fillStyle = "#f3c397";
+    ctx.font = "500 18px 'Manrope', sans-serif";
+    ctx.letterSpacing = "0px";
+    ctx.fillText(`${speed.toFixed(1)} km/h`, x + 12, y + 38);
+    ctx.save();
+    ctx.translate(x + panelWidth - 25, y + 34);
+    ctx.rotate(time * 0.75);
+    ctx.strokeStyle = "#e9b38b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let spoke = 0; spoke < 4; spoke += 1) {
+      ctx.rotate(Math.PI / 2);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(7, 0);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawScene() {
+    if (!width || !height) return;
+    const sky = ctx.createLinearGradient(0, 0, 0, height);
+    sky.addColorStop(0, "#718899");
+    sky.addColorStop(0.52, "#bdc0b4");
+    sky.addColorStop(1, "#e5c4a0");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    const sunX = width * 0.76;
+    const sunY = height * 0.18;
+    const sunRadius = Math.min(width, height) * 0.052;
+    const glow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, sunRadius * 2.8);
+    glow.addColorStop(0, "rgba(255, 226, 183, .44)");
+    glow.addColorStop(1, "rgba(255, 226, 183, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(sunX - sunRadius * 3, sunY - sunRadius * 3, sunRadius * 6, sunRadius * 6);
+    ctx.fillStyle = "rgba(255, 232, 198, .78)";
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+    ctx.fill();
+
+    drawMountain([
+      [-width * 0.14, height * 0.55], [width * 0.12, height * 0.25],
+      [width * 0.23, height * 0.42], [width * 0.39, height * 0.11],
+      [width * 0.59, height * 0.49], [width * 0.75, height * 0.22],
+      [width * 1.12, height * 0.55], [width * 1.12, height * 0.9], [-width * 0.14, height * 0.9]
+    ], "#73818a", true);
+    drawMountain([
+      [-width * 0.1, height * 0.65], [width * 0.2, height * 0.39],
+      [width * 0.4, height * 0.62], [width * 0.64, height * 0.35],
+      [width * 0.84, height * 0.58], [width * 1.1, height * 0.37],
+      [width * 1.1, height * 0.92], [-width * 0.1, height * 0.92]
+    ], "#647775");
+    drawMountain([
+      [-width * 0.1, height * 0.74], [width * 0.16, height * 0.58],
+      [width * 0.34, height * 0.72], [width * 0.57, height * 0.53],
+      [width * 0.78, height * 0.72], [width * 1.12, height * 0.49],
+      [width * 1.12, height], [-width * 0.1, height]
+    ], "#53695f");
+
+    const foreground = height * 0.83;
+    const pineColor = "#334b45";
+    const treeSize = Math.min(width, height) * 0.18;
+    for (let tree = 0; tree < 16; tree += 1) {
+      const x = width * (tree / 15);
+      const offset = (tree % 4) * treeSize * 0.075;
+      drawPine(x, foreground + offset, treeSize * (0.75 + (tree % 3) * 0.13), pineColor);
+    }
+    for (let tree = 0; tree < 13; tree += 1) {
+      const x = width * (tree / 12) + width * 0.035;
+      drawPine(x, height * 0.94 + (tree % 3) * 3, treeSize * (0.38 + (tree % 2) * 0.12), "#41594f");
+    }
+
+    drawCableway();
+    drawControlPanel();
+  }
+
+  function animate(timestamp) {
+    if (!lastFrame) lastFrame = timestamp;
+    const elapsed = Math.min((timestamp - lastFrame) / 1000, 0.05);
+    lastFrame = timestamp;
+    time += reduceMotion.matches ? 0 : elapsed;
+    drawScene();
+    animationFrame = window.requestAnimationFrame(animate);
+  }
+
+  function showRide() {
+    instructionsScreen.hidden = true;
+    menuScreen.hidden = true;
+    rideScreen.hidden = false;
+    backButton.focus();
+  }
+
+  function showMenu() {
+    rideScreen.hidden = true;
+    menuScreen.hidden = false;
+    playButton.focus();
+  }
+
+  playButton.addEventListener("click", showRide);
+  instructionsPlay.addEventListener("click", showRide);
+  backButton.addEventListener("click", showMenu);
+  instructionsButton.addEventListener("click", () => {
+    instructionsScreen.hidden = false;
+    closeInstructions.focus();
+  });
+  closeInstructions.addEventListener("click", () => {
+    instructionsScreen.hidden = true;
+    instructionsButton.focus();
+  });
+  instructionsScreen.addEventListener("click", (event) => {
+    if (event.target === instructionsScreen) {
+      instructionsScreen.hidden = true;
+      instructionsButton.focus();
+    }
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !instructionsScreen.hidden) {
+      instructionsScreen.hidden = true;
+      instructionsButton.focus();
+    }
+  });
+  window.addEventListener("resize", resizeCanvas);
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => {
+    lastFrame = 0;
+  });
+
+  resizeCanvas();
+  animationFrame = window.requestAnimationFrame(animate);
+  window.addEventListener("pagehide", () => window.cancelAnimationFrame(animationFrame), { once: true });
+})();
