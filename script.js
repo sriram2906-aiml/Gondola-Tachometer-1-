@@ -1174,7 +1174,7 @@
     lastFrame = timestamp;
     if (!reduceMotion.matches && !(game.active && (game.paused || game.ended))) visualTime += delta;
     updateGame(delta);
-    drawScene();
+    if (!game.paused && !game.ended) drawScene();
     animationFrame = window.requestAnimationFrame(animate);
   }
 
