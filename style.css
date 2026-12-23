@@ -239,7 +239,7 @@ h1 span { color: #e9b38b; font-weight: 400; }
 
 .footer-divider { color: var(--orange); }
 
-.ride-screen { position: absolute; inset: 0; animation: arrive .6s ease both; }
+.ride-screen { position: absolute; inset: 0; animation: fade-in .6s ease both; }
 .ride-heading { position: absolute; top: 50%; left: 8%; transform: translateY(-50%); }
 
 .ride-screen[hidden], .menu-screen[hidden], .instructions-screen[hidden] { display: none; }
@@ -357,6 +357,11 @@ h1 span { color: #e9b38b; font-weight: 400; }
 @keyframes arrive {
   from { opacity: 0; transform: translateY(calc(-45% + 12px)); }
   to { opacity: 1; transform: translateY(-45%); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (max-width: 760px) {
