@@ -782,6 +782,7 @@
       return;
     }
     wheel.lever = mode;
+    playEffect("lever");
     setRideStatus(`Flywheel ${game.selectedWheel + 1} connected to the ${mode} lever.`, "success");
     updateRideUI();
   }
@@ -869,6 +870,8 @@
     setRideStatus(level.description);
     renderWheelTabs();
     updateRideUI();
+    playEffect("lever");
+    startMusic();
     fastButton.focus();
     lastFrame = 0;
   }
@@ -885,6 +888,7 @@
     }
     const wheel = game.wheels[game.selectedWheel];
     wheel.speed = clamp(wheel.speed + amount, 0, 100);
+    playEffect("adjust");
     updateRideUI();
   }
 
@@ -892,6 +896,7 @@
     if (!game.active || game.paused || game.ended || !currentLevel().balance) return;
     game.balance = clamp(game.balance + direction * amount, -100, 100);
     game.stability = clamp(100 - Math.abs(game.balance) * 1.6, 0, 100);
+    playEffect("balance");
     updateRideUI();
   }
 
@@ -915,6 +920,7 @@
       wheel.overheat = 0;
     }
     game.balance *= 0.62;
+    playEffect("fault");
     setRideStatus(`${message} · ${game.lives} cable ${game.lives === 1 ? "life" : "lives"} left.`, "danger");
     if (game.lives === 0) showResult(false);
   }
@@ -952,6 +958,7 @@
         if (game.ended) return;
       } else {
         game.score += 25;
+        playEffect("support");
         setRideStatus(`Support ${index + 1} cleared cleanly · +25 points.`, "success");
       }
     }
@@ -977,6 +984,8 @@
     if (won) {
       const level = currentLevel();
       game.score += level.reward;
+      playEffect("win");
+      stopMusic();
       const stars = game.faults === 0 ? 3 : game.faults === 1 ? 2 : 1;
       progress.bestScores[level.id] = Math.max(progress.bestScores[level.id] || 0, Math.floor(game.score));
       progress.stars[level.id] = Math.max(progress.stars[level.id] || 0, stars);
@@ -989,6 +998,7 @@
       resultStars.hidden = false;
       nextLevelButton.hidden = level.id >= LEVELS.length;
     } else {
+      playEffect("fault");
       overlayEyebrow.textContent = "LINE LOST";
       overlayTitle.textContent = "The mountain can wait.";
       overlayCopy.textContent = `Final score ${Math.floor(game.score)}. ${game.faults} cable faults. Adjust the wheels and steady the line before trying again.`;
@@ -1012,6 +1022,7 @@
     nextLevelButton.hidden = true;
     restartButton.hidden = true;
     if (paused) {
+      stopMusic();
       overlayEyebrow.textContent = "RIDE PAUSED";
       overlayTitle.textContent = "Catch your breath.";
       overlayCopy.textContent = "Your score and timer are safe. Resume when you’re ready.";
@@ -1020,6 +1031,7 @@
       resumeButton.focus();
     } else {
       rideOverlay.hidden = true;
+      startMusic();
       pauseButton.focus();
     }
   }
@@ -1129,6 +1141,7 @@
   function showMenu() {
     game.active = false;
     game.paused = false;
+    stopMusic();
     controls.wheel = 0;
     controls.balance = 0;
     pressedKeys.clear();
@@ -1142,6 +1155,7 @@
   function showLevelSelect() {
     game.active = false;
     game.paused = false;
+    stopMusic();
     controls.wheel = 0;
     controls.balance = 0;
     pressedKeys.clear();
@@ -1190,6 +1204,14 @@
   bindHoldButton(slowButton, "wheel", -1, () => adjustSelectedWheel(-2));
   bindHoldButton(balanceLeft, "balance", -1, () => steerCable(-1, 3));
   bindHoldButton(balanceRight, "balance", 1, () => steerCable(1, 3));
+  audioToggle.addEventListener("click", () => {
+    audioMuted = !audioMuted;
+    audioToggle.setAttribute("aria-pressed", String(audioMuted));
+    audioToggle.setAttribute("aria-label", audioMuted ? "Enable game sound" : "Mute game sound");
+    audioLabel.textContent = audioMuted ? "SOUND OFF" : "SOUND ON";
+    if (audioMuted) stopMusic();
+    else if (game.active && !game.paused && !game.ended) startMusic();
+  });
   lowerLever.addEventListener("click", () => switchLever("lower"));
   upperLever.addEventListener("click", () => switchLever("upper"));
   window.addEventListener("pointerup", () => { controls.wheel = 0; controls.balance = 0; });
