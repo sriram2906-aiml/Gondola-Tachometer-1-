@@ -317,6 +317,7 @@ h1 span { color: #e9b38b; font-weight: 400; }
 .wheel-tab span:first-child { font-size: 7px; font-weight: 700; letter-spacing: .08em; }
 .wheel-tab span:last-child { font-size: 9px; font-variant-numeric: tabular-nums; }
 .wheel-tab[aria-pressed="true"] { border-color: var(--orange); color: #f3c397; background: rgba(231, 163, 110, .14); }
+.wheel-tab.submerged { border-color: rgba(105, 180, 207, .8); color: #9ed5e4; background: rgba(48, 117, 143, .18); }
 .speed-readout { position: relative; display: flex; align-items: baseline; gap: 7px; padding-top: 14px; }
 .speed-readout .hud-label { align-self: center; margin-right: auto; }
 .speed-readout output { color: #f3c397; font-family: "Manrope", sans-serif; font-size: 29px; font-weight: 500; font-variant-numeric: tabular-nums; }

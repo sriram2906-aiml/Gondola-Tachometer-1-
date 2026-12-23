@@ -2,7 +2,7 @@
   const LEVELS = [
     {
       id: 1, name: "Calm Mountain", difficulty: "BEGINNER", target: 30, deadline: 43, reward: 100,
-      wheels: [50], drift: [0], redline: 82, warningAt: 72, safeBalance: 100, wind: 0,
+      wheels: [50], drift: [0], redline: 82, warningAt: 62, safeBalance: 100, wind: 0,
       balance: false, water: false, storm: false, cloudSpeed: 0.012, theme: "calm",
       objective: "Hold the flywheel in the green for 30 seconds.",
       description: "One flywheel · calm air · learn the safe band.",
@@ -593,6 +593,7 @@
       const speed = tab.querySelector("span:last-child");
       if (speed) speed.textContent = String(Math.round(game.wheels[index].speed));
       tab.classList.toggle("warning", game.wheels[index].speed >= level.warningAt);
+      tab.classList.toggle("submerged", isSubmerged(index) && game.wheels[index].lever === "lower");
     });
 
     const selectedSubmerged = isSubmerged(game.selectedWheel);
