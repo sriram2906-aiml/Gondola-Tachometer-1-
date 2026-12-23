@@ -451,6 +451,7 @@
   function updateGame(delta) {
     if (!game.active || game.paused || game.ended) return;
 
+    game.elapsed += delta;
     const positiveKey = pressedKeys.has("ArrowUp") || pressedKeys.has("ArrowRight");
     const negativeKey = pressedKeys.has("ArrowDown") || pressedKeys.has("ArrowLeft");
     const direction = positiveKey ? 1 : negativeKey ? -1 : rideControls.heldDirection;
