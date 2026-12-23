@@ -66,6 +66,7 @@
   const zoneValue = document.querySelector("#zone-value");
   const scoreValue = document.querySelector("#score-value");
   const timerValue = document.querySelector("#timer-value");
+  const livesValue = document.querySelector("#lives-value");
   const levelValue = document.querySelector("#level-value");
   const objectiveLabel = document.querySelector("#objective-label");
   const objectiveValue = document.querySelector("#objective-value");
@@ -526,4 +527,282 @@
     drawCableway(level);
     drawSupports();
     drawWater(level);
+  }
+
+  function renderLevelCards() {
+    levelGrid.replaceChildren();
+    LEVELS.forEach((level) => {
+      const unlocked = level.id <= progress.unlockedLevel;
+      const best = progress.bestScores[level.id] || 0;
+      const stars = progress.stars[level.id] || 0;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      card.disabled = !unlocked;
+      card.setAttribute("aria-label", `Level ${level.id}: ${level.name}, ${unlocked ? level.difficulty : "locked"}`);
+      const top = document.createElement("span");
+      top.className = "level-card-top";
+      top.innerHTML = `<span>LINE 0${level.id}</span><span>${unlocked ? level.difficulty : "LOCKED"}</span>`;
+      const title = document.createElement("h3");
+      title.textContent = level.name;
+      const description = document.createElement("p");
+      description.textContent = level.description;
+      const meta = document.createElement("span");
+      meta.className = "level-card-meta";
+      const objective = document.createElement("span");
+      objective.textContent = `${level.target}s · ${level.reward} PTS`;
+      const record = document.createElement("span");
+      record.textContent = best ? `BEST ${best}` : unlocked ? "NO RECORD" : "COMPLETE PREVIOUS LINE";
+      const rating = document.createElement("span");
+      rating.className = "level-card-stars";
+      rating.textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
+      meta.append(objective, record, rating);
+      card.append(top, title, description, meta);
+      card.addEventListener("click", () => startLevel(level.id - 1));
+      levelGrid.append(card);
+    });
+  }
+
+  function getZone(speed) {
+    const level = currentLevel();
+    if (level.id === 1) return speed >= 35 && speed <= 65 ? "green" : "red";
+    if (speed < 20 || speed >= level.redline) return "red";
+    if (speed < 30 || speed >= level.warningAt) return "yellow";
+    return "green";
+  }
+
+  function isSubmerged(wheelIndex) {
+    const level = currentLevel();
+    return Boolean(level.water && level.lowerThresholds[wheelIndex] !== undefined &&
+      game.water >= level.lowerThresholds[wheelIndex]);
+  }
+
+  function objectiveIsReady() {
+    const level = currentLevel();
+    const wheelsReady = game.wheels.every((wheel) => {
+      if (level.id === 1) return wheel.speed >= 35 && wheel.speed <= 65;
+      return wheel.speed >= 20 && wheel.speed < level.redline;
+    });
+    const cableReady = !level.balance || Math.abs(game.balance) <= level.safeBalance;
+    const controlsReady = game.wheels.every((wheel, index) => !isSubmerged(index) || wheel.lever === "upper");
+    return wheelsReady && cableReady && controlsReady;
+  }
+
+  function renderWheelTabs() {
+    wheelTabs.replaceChildren();
+    game.wheels.forEach((wheel, index) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.className = "wheel-tab";
+      tab.dataset.wheel = String(index);
+      tab.setAttribute("aria-label", `Select flywheel ${index + 1}`);
+      tab.setAttribute("aria-pressed", String(index === game.selectedWheel));
+      const name = document.createElement("span");
+      name.textContent = `FW ${index + 1}`;
+      const speed = document.createElement("span");
+      speed.textContent = String(Math.round(wheel.speed));
+      tab.append(name, speed);
+      tab.addEventListener("click", () => selectWheel(index));
+      wheelTabs.append(tab);
+    });
+    wheelTabs.hidden = game.wheels.length === 1;
+  }
+
+  function updateRideUI() {
+    const level = currentLevel();
+    const wheel = game.wheels[game.selectedWheel];
+    if (!wheel) return;
+    const zone = getZone(wheel.speed);
+    speedValue.textContent = String(Math.round(wheel.speed));
+    speedGauge.setAttribute("aria-valuenow", String(Math.round(wheel.speed)));
+    gaugeMarker.style.left = `${wheel.speed}%`;
+    zoneValue.textContent = zone === "red" ? "REDLINE" : zone === "yellow" ? "WATCH" : "SAFE";
+    zoneValue.dataset.zone = zone;
+    gaugeSafeLabel.textContent = level.id === 1 ? "GREEN 35–65" : `SAFE 20–${level.redline - 1}`;
+    scoreValue.textContent = String(Math.floor(game.score)).padStart(4, "0");
+    levelValue.textContent = `${level.id} / ${LEVELS.length}`;
+    const seconds = Math.max(0, Math.ceil(game.timeLeft));
+    timerValue.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    livesValue.textContent = `${"♥ ".repeat(game.lives).trim()}${game.lives ? "" : "—"}`;
+    objectiveLabel.textContent = level.objectiveLabel;
+    objectiveValue.textContent = `${Math.floor(game.objectiveProgress)} / ${level.target} SEC`;
+    objectiveFill.style.width = `${clamp(game.objectiveProgress / level.target * 100, 0, 100)}%`;
+    rideLevelName.textContent = `LEVEL ${level.id} · ${level.name.toUpperCase()}`;
+    rideObjective.textContent = level.objective;
+    adjustLabel.textContent = `ADJUST FLYWHEEL ${game.selectedWheel + 1}`;
+    controlHint.textContent = level.balance
+      ? "↑ / ↓ SPEED · ← / → BALANCE · 1–5 SELECT · SPACE PAUSE"
+      : "↑ / ↓ SPEED · SPACE PAUSE";
+    wheelTabs.querySelectorAll(".wheel-tab").forEach((tab, index) => {
+      tab.setAttribute("aria-pressed", String(index === game.selectedWheel));
+      const speed = tab.querySelector("span:last-child");
+      if (speed) speed.textContent = String(Math.round(game.wheels[index].speed));
+      tab.classList.toggle("warning", game.wheels[index].speed >= level.warningAt);
+    });
+
+    const selectedSubmerged = isSubmerged(game.selectedWheel);
+    leverControls.hidden = !level.water;
+    lowerLever.classList.toggle("active", wheel.lever === "lower" && !selectedSubmerged);
+    upperLever.classList.toggle("active", wheel.lever === "upper");
+    lowerLever.disabled = selectedSubmerged;
+    leverWarning.textContent = selectedSubmerged && wheel.lever !== "upper"
+      ? "LOWER SUBMERGED · SWITCH TO UPPER"
+      : "";
+
+    balanceControls.hidden = !level.balance;
+    balanceMarker.style.left = `${clamp((game.balance + 100) / 2, 0, 100)}%`;
+    stabilityValue.textContent = `${Math.round(game.stability)}%`;
+    stabilityValue.style.color = game.stability < 45 ? "#f07d68" : "#a7c8a9";
+    const windDirection = game.wind < -1 ? "←" : game.wind > 1 ? "→" : "CALM";
+    windValue.textContent = `WIND ${windDirection}`;
+
+    waterControls.hidden = !level.water;
+    waterFill.style.width = `${game.water * 100}%`;
+    const wetCount = game.wheels.filter((_, index) => isSubmerged(index)).length;
+    waterLabel.textContent = wetCount ? `${wetCount} LOWER LEVER${wetCount === 1 ? "" : "S"} SUBMERGED` : "LOWER LEVERS DRY";
+    const warnings = game.wheels
+      .map((item, index) => item.speed >= level.warningAt ? `FW ${index + 1} APPROACHING REDLINE` : "")
+      .filter(Boolean);
+    if (level.balance && game.stability < 48) warnings.push("CABLE SWAY HIGH");
+    warningIndicator.hidden = warnings.length === 0;
+    warningIndicator.textContent = warnings.join(" · ");
+    speedGauge.classList.toggle("simple-gauge", level.simplifiedGauge);
+    gameShell.dataset.theme = level.theme;
+  }
+
+  function setRideStatus(message, tone = "") {
+    rideStatus.textContent = message;
+    rideStatus.dataset.tone = tone;
+  }
+
+  function selectWheel(index) {
+    if (!game.active || index < 0 || index >= game.wheels.length) return;
+    game.selectedWheel = index;
+    updateRideUI();
+  }
+
+  function switchLever(mode) {
+    if (!game.active || !currentLevel().water) return;
+    const wheel = game.wheels[game.selectedWheel];
+    if (mode === "lower" && isSubmerged(game.selectedWheel)) {
+      setRideStatus("That lower lever is submerged. Use the upper control station.", "danger");
+      return;
+    }
+    wheel.lever = mode;
+    setRideStatus(`Flywheel ${game.selectedWheel + 1} connected to the ${mode} lever.`, "success");
+    updateRideUI();
+  }
+
+  function renderLevelSelection() {
+    levelGrid.replaceChildren();
+    LEVELS.forEach((level) => {
+      const unlocked = level.id <= progress.unlockedLevel;
+      const best = progress.bestScores[level.id] || 0;
+      const stars = progress.stars[level.id] || 0;
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      card.disabled = !unlocked;
+      card.setAttribute("aria-label", `Level ${level.id}: ${level.name}, ${unlocked ? level.difficulty : "locked"}`);
+      const top = document.createElement("span");
+      top.className = "level-card-top";
+      const number = document.createElement("span");
+      number.textContent = `LINE 0${level.id}`;
+      const difficulty = document.createElement("span");
+      difficulty.textContent = unlocked ? level.difficulty : "LOCKED";
+      top.append(number, difficulty);
+      const title = document.createElement("h3");
+      title.textContent = level.name;
+      const description = document.createElement("p");
+      description.textContent = level.description;
+      const meta = document.createElement("span");
+      meta.className = "level-card-meta";
+      const objective = document.createElement("span");
+      objective.textContent = `${level.target}s · ${level.reward} PTS`;
+      const record = document.createElement("span");
+      record.textContent = best ? `BEST ${best}` : unlocked ? "NO RECORD" : "COMPLETE PREVIOUS LINE";
+      const rating = document.createElement("span");
+      rating.className = "level-card-stars";
+      rating.textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
+      meta.append(objective, record, rating);
+      card.append(top, title, description, meta);
+      card.addEventListener("click", () => startLevel(level.id - 1));
+      levelGrid.append(card);
+    });
+  }
+
+  function showMenu() {
+    game.active = false;
+    game.paused = false;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    rideScreen.hidden = true;
+    levelSelectScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    menuScreen.hidden = false;
+    playButton.focus();
+  }
+
+  function showLevelSelect() {
+    game.active = false;
+    game.paused = false;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    menuScreen.hidden = true;
+    rideScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    levelSelectScreen.hidden = false;
+    renderLevelSelection();
+    const firstUnlocked = levelGrid.querySelector(".level-card:not(:disabled)");
+    firstUnlocked?.focus();
+  }
+
+  function startLevel(index) {
+    if (index < 0 || index >= LEVELS.length || index + 1 > progress.unlockedLevel) return;
+    const level = LEVELS[index];
+    game.active = true;
+    game.paused = false;
+    game.ended = false;
+    game.currentLevel = index;
+    game.selectedWheel = 0;
+    game.balance = level.balanceStart || 0;
+    game.wind = 0;
+    game.stability = clamp(100 - Math.abs(game.balance) * 1.6, 0, 100);
+    game.water = 0;
+    game.waterSteps = 0;
+    game.elapsed = 0;
+    game.timeLeft = level.deadline;
+    game.objectiveProgress = 0;
+    game.distance = 0;
+    game.score = 0;
+    game.lives = 3;
+    game.faults = 0;
+    game.sway = 2;
+    game.instabilityTime = 0;
+    game.passedSupports = new Set();
+    game.wheels = level.wheels.map((speed, wheelIndex) => ({
+      speed,
+      drift: level.drift[wheelIndex],
+      phase: wheelIndex * 1.3,
+      overheat: 0,
+      lever: "lower"
+    }));
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    menuScreen.hidden = true;
+    levelSelectScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    rideScreen.hidden = false;
+    rideOverlay.hidden = true;
+    resultStars.hidden = true;
+    rideTitle.textContent = level.id === 1 ? "Keep it\nin the green." : level.id === 4 ? "Hold the line." : "Steady the summit.";
+    rideTitle.innerHTML = rideTitle.textContent.replace("\n", "<br>");
+    setRideStatus(level.description);
+    renderWheelTabs();
+    updateRideUI();
+    fastButton.focus();
+    lastFrame = 0;
   }
