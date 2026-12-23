@@ -529,40 +529,6 @@
     drawWater(level);
   }
 
-  function renderLevelCards() {
-    levelGrid.replaceChildren();
-    LEVELS.forEach((level) => {
-      const unlocked = level.id <= progress.unlockedLevel;
-      const best = progress.bestScores[level.id] || 0;
-      const stars = progress.stars[level.id] || 0;
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "level-card";
-      card.disabled = !unlocked;
-      card.setAttribute("aria-label", `Level ${level.id}: ${level.name}, ${unlocked ? level.difficulty : "locked"}`);
-      const top = document.createElement("span");
-      top.className = "level-card-top";
-      top.innerHTML = `<span>LINE 0${level.id}</span><span>${unlocked ? level.difficulty : "LOCKED"}</span>`;
-      const title = document.createElement("h3");
-      title.textContent = level.name;
-      const description = document.createElement("p");
-      description.textContent = level.description;
-      const meta = document.createElement("span");
-      meta.className = "level-card-meta";
-      const objective = document.createElement("span");
-      objective.textContent = `${level.target}s · ${level.reward} PTS`;
-      const record = document.createElement("span");
-      record.textContent = best ? `BEST ${best}` : unlocked ? "NO RECORD" : "COMPLETE PREVIOUS LINE";
-      const rating = document.createElement("span");
-      rating.className = "level-card-stars";
-      rating.textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
-      meta.append(objective, record, rating);
-      card.append(top, title, description, meta);
-      card.addEventListener("click", () => startLevel(level.id - 1));
-      levelGrid.append(card);
-    });
-  }
-
   function getZone(speed) {
     const level = currentLevel();
     if (level.id === 1) return speed >= 35 && speed <= 65 ? "green" : "red";
