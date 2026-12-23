@@ -543,17 +543,6 @@
       game.water >= level.lowerThresholds[wheelIndex]);
   }
 
-  function objectiveIsReady() {
-    const level = currentLevel();
-    const wheelsReady = game.wheels.every((wheel) => {
-      if (level.id === 1) return wheel.speed >= 35 && wheel.speed <= 65;
-      return wheel.speed >= 20 && wheel.speed < level.redline;
-    });
-    const cableReady = !level.balance || Math.abs(game.balance) <= level.safeBalance;
-    const controlsReady = game.wheels.every((wheel, index) => !isSubmerged(index) || wheel.lever === "upper");
-    return wheelsReady && cableReady && controlsReady;
-  }
-
   function renderWheelTabs() {
     wheelTabs.replaceChildren();
     game.wheels.forEach((wheel, index) => {
@@ -697,34 +686,6 @@
     });
   }
 
-  function showMenu() {
-    game.active = false;
-    game.paused = false;
-    controls.wheel = 0;
-    controls.balance = 0;
-    pressedKeys.clear();
-    rideScreen.hidden = true;
-    levelSelectScreen.hidden = true;
-    instructionsScreen.hidden = true;
-    menuScreen.hidden = false;
-    playButton.focus();
-  }
-
-  function showLevelSelect() {
-    game.active = false;
-    game.paused = false;
-    controls.wheel = 0;
-    controls.balance = 0;
-    pressedKeys.clear();
-    menuScreen.hidden = true;
-    rideScreen.hidden = true;
-    instructionsScreen.hidden = true;
-    levelSelectScreen.hidden = false;
-    renderLevelSelection();
-    const firstUnlocked = levelGrid.querySelector(".level-card:not(:disabled)");
-    firstUnlocked?.focus();
-  }
-
   function startLevel(index) {
     if (index < 0 || index >= LEVELS.length || index + 1 > progress.unlockedLevel) return;
     const level = LEVELS[index];
@@ -772,3 +733,377 @@
     fastButton.focus();
     lastFrame = 0;
   }
+
+  function selectedWheelIsSubmerged() {
+    return isSubmerged(game.selectedWheel) && game.wheels[game.selectedWheel].lever === "lower";
+  }
+
+  function adjustSelectedWheel(amount) {
+    if (!game.active || game.paused || game.ended) return;
+    if (selectedWheelIsSubmerged()) {
+      setRideStatus(`Flywheel ${game.selectedWheel + 1}'s lower lever is underwater. Select the upper lever.`, "danger");
+      return;
+    }
+    const wheel = game.wheels[game.selectedWheel];
+    wheel.speed = clamp(wheel.speed + amount, 0, 100);
+    updateRideUI();
+  }
+
+  function steerCable(direction, amount) {
+    if (!game.active || game.paused || game.ended || !currentLevel().balance) return;
+    game.balance = clamp(game.balance + direction * amount, -100, 100);
+    game.stability = clamp(100 - Math.abs(game.balance) * 1.6, 0, 100);
+    updateRideUI();
+  }
+
+  function getWind(level) {
+    if (!level.wind) return 0;
+    const rate = level.storm ? 1.55 : 0.55;
+    const turbulence = level.storm ? 0.42 : 0.22;
+    return level.wind * (
+      Math.sin(game.elapsed * rate + level.id) +
+      Math.sin(game.elapsed * rate * 2.73 + level.id * 1.4) * turbulence
+    );
+  }
+
+  function handleFault(message, wheelIndex = -1) {
+    game.faults += 1;
+    game.lives = Math.max(0, game.lives - 1);
+    game.score = Math.max(0, game.score - 35);
+    if (wheelIndex >= 0) {
+      const wheel = game.wheels[wheelIndex];
+      wheel.speed = Math.min(wheel.speed, currentLevel().redline - 7);
+      wheel.overheat = 0;
+    }
+    game.balance *= 0.62;
+    setRideStatus(`${message} · ${game.lives} cable ${game.lives === 1 ? "life" : "lives"} left.`, "danger");
+    if (game.lives === 0) finishGame(false);
+  }
+
+  function playerBounds(progressPosition) {
+    const x = width * (0.23 + progressPosition * 0.72);
+    const sway = game.active && !reduceMotion.matches ? game.balance * 0.09 : 0;
+    const carWidth = Math.max(30, Math.min(width, height) * 0.06);
+    const carHeight = carWidth * 0.73;
+    const top = cableY(x) + carHeight * 0.43 - carHeight * 0.68;
+    return { x: x + sway - carWidth / 2, y: top, width: carWidth, height: carHeight * 0.68 };
+  }
+
+  function boxesOverlap(first, second) {
+    return first.x < second.x + second.width &&
+      first.x + first.width > second.x &&
+      first.y < second.y + second.height &&
+      first.y + first.height > second.y;
+  }
+
+  function checkSupportCollisions(previousDistance) {
+    const level = currentLevel();
+    const car = playerBounds(game.distance);
+    for (let index = 0; index < supportPositions.length; index += 1) {
+      const support = supportPositions[index];
+      if (game.passedSupports.has(index) || previousDistance > support || game.distance < support) continue;
+      const supportX = width * (0.23 + support * 0.72);
+      const obstacle = { x: supportX - 5, y: cableY(supportX) - 2, width: 10, height: 22 };
+      if (!boxesOverlap(car, obstacle)) continue;
+      game.passedSupports.add(index);
+      const unsafeWheel = game.wheels.some((wheel) =>
+        level.id === 1 ? wheel.speed < 35 || wheel.speed > 65 : wheel.speed >= level.redline);
+      if (unsafeWheel || (level.balance && game.stability < 38)) {
+        handleFault(`Cable car struck support ${index + 1}`);
+        if (game.ended) return;
+      } else {
+        game.score += 25;
+        setRideStatus(`Support ${index + 1} cleared cleanly · +25 points.`, "success");
+      }
+    }
+  }
+
+  function objectiveIsReady() {
+    const level = currentLevel();
+    const wheelsReady = game.wheels.every((wheel) => {
+      if (level.id === 1) return wheel.speed >= 35 && wheel.speed <= 65;
+      return wheel.speed >= 20 && wheel.speed < level.redline;
+    });
+    const cableReady = !level.balance || Math.abs(game.balance) <= level.safeBalance;
+    const controlsReady = game.wheels.every((wheel, index) => !isSubmerged(index) || wheel.lever === "upper");
+    return wheelsReady && cableReady && controlsReady;
+  }
+
+  function showResult(won) {
+    game.ended = true;
+    game.paused = false;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    if (won) {
+      const level = currentLevel();
+      game.score += level.reward;
+      const stars = game.faults === 0 ? 3 : game.faults === 1 ? 2 : 1;
+      progress.bestScores[level.id] = Math.max(progress.bestScores[level.id] || 0, Math.floor(game.score));
+      progress.stars[level.id] = Math.max(progress.stars[level.id] || 0, stars);
+      progress.unlockedLevel = Math.max(progress.unlockedLevel, Math.min(LEVELS.length, level.id + 1));
+      saveProgress();
+      overlayEyebrow.textContent = `LEVEL ${level.id} COMPLETE`;
+      overlayTitle.textContent = "The summit is yours.";
+      overlayCopy.textContent = `+${level.reward} reward points · final score ${Math.floor(game.score)} · best ${progress.bestScores[level.id]}.`;
+      resultStars.textContent = `${"★".repeat(stars)}${"☆".repeat(3 - stars)}`;
+      resultStars.hidden = false;
+      nextLevelButton.hidden = level.id >= LEVELS.length;
+    } else {
+      overlayEyebrow.textContent = "LINE LOST";
+      overlayTitle.textContent = "The mountain can wait.";
+      overlayCopy.textContent = `Final score ${Math.floor(game.score)}. ${game.faults} cable faults. Adjust the wheels and steady the line before trying again.`;
+      resultStars.hidden = true;
+      nextLevelButton.hidden = true;
+    }
+    resumeButton.hidden = true;
+    restartButton.hidden = false;
+    rideOverlay.hidden = false;
+    updateRideUI();
+    restartButton.focus();
+  }
+
+  function setPaused(paused) {
+    if (!game.active || game.ended || game.paused === paused) return;
+    game.paused = paused;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    resultStars.hidden = true;
+    nextLevelButton.hidden = true;
+    restartButton.hidden = true;
+    if (paused) {
+      overlayEyebrow.textContent = "RIDE PAUSED";
+      overlayTitle.textContent = "Catch your breath.";
+      overlayCopy.textContent = "Your score and timer are safe. Resume when you’re ready.";
+      resumeButton.hidden = false;
+      rideOverlay.hidden = false;
+      resumeButton.focus();
+    } else {
+      rideOverlay.hidden = true;
+      pauseButton.focus();
+    }
+  }
+
+  function updateGame(delta) {
+    if (!game.active || game.paused || game.ended) return;
+    const level = currentLevel();
+    game.elapsed += delta;
+    game.timeLeft = Math.max(0, game.timeLeft - delta);
+
+    const positiveWheelKey = pressedKeys.has("ArrowUp");
+    const negativeWheelKey = pressedKeys.has("ArrowDown");
+    const wheelDirection = positiveWheelKey ? 1 : negativeWheelKey ? -1 : controls.wheel;
+    const positiveBalanceKey = pressedKeys.has("ArrowRight");
+    const negativeBalanceKey = pressedKeys.has("ArrowLeft");
+    const balanceDirection = positiveBalanceKey ? 1 : negativeBalanceKey ? -1 : controls.balance;
+    if (wheelDirection && !selectedWheelIsSubmerged()) {
+      game.wheels[game.selectedWheel].speed = clamp(
+        game.wheels[game.selectedWheel].speed + wheelDirection * 25 * delta, 0, 100
+      );
+    }
+
+    game.wind = getWind(level);
+    game.balance = clamp(
+      game.balance + game.wind * 0.4 * delta + balanceDirection * 54 * delta,
+      -100,
+      100
+    );
+    game.stability = clamp(100 - Math.abs(game.balance) * 1.6, 0, 100);
+    game.sway = 2 + Math.abs(game.balance) * 0.15 + Math.abs(game.wind) * 0.12;
+
+    game.wheels.forEach((wheel, index) => {
+      const turbulence = level.storm
+        ? Math.sin(game.elapsed * 2.4 + index * 1.9) * 1.05
+        : level.wind ? Math.sin(game.elapsed * 0.8 + index * 2) * 0.18 : 0;
+      wheel.speed = clamp(wheel.speed + (wheel.drift + turbulence) * delta, 0, 100);
+      wheel.phase += delta * (0.35 + wheel.speed * 0.055);
+      const dangerous = level.id === 1
+        ? wheel.speed < 35 || wheel.speed > 65
+        : wheel.speed >= level.redline;
+      wheel.overheat = dangerous ? wheel.overheat + delta : Math.max(0, wheel.overheat - delta * 1.5);
+      if (wheel.overheat >= 2.4) {
+        handleFault(level.id === 1 ? "Flywheel left the green zone" : `Flywheel ${index + 1} hit redline`, index);
+        if (game.ended) return;
+      }
+    });
+    if (game.ended) return;
+
+    if (level.water) {
+      const steps = Math.floor(game.elapsed / 10);
+      game.water = Math.min(1, steps * level.waterStep);
+      if (steps > game.waterSteps) {
+        game.waterSteps = steps;
+        const submerged = game.wheels.filter((_, index) => isSubmerged(index)).length;
+        setRideStatus(submerged
+          ? `Water rising · ${submerged} lower lever${submerged === 1 ? " is" : "s are"} submerged. Select upper controls.`
+          : "The river is rising. Keep an eye on the lower control levers.", "danger");
+      }
+    }
+
+    const ready = objectiveIsReady();
+    if (ready) {
+      game.objectiveProgress = Math.min(level.target, game.objectiveProgress + delta);
+      game.score += delta * 8;
+    }
+
+    const previousDistance = game.distance;
+    game.distance = Math.min(1, game.distance + delta / level.target);
+    checkSupportCollisions(previousDistance);
+    if (game.ended) return;
+
+    if (level.balance && game.stability < 20) {
+      game.instabilityTime += delta;
+      if (game.instabilityTime >= 2.2) {
+        game.instabilityTime = 0;
+        handleFault("Cable sway hit the tower limit");
+      }
+    } else {
+      game.instabilityTime = Math.max(0, game.instabilityTime - delta * 1.4);
+    }
+    if (game.ended) return;
+
+    if (game.objectiveProgress >= level.target) {
+      showResult(true);
+      return;
+    }
+    if (game.timeLeft <= 0) {
+      showResult(false);
+      return;
+    }
+    updateRideUI();
+  }
+
+  function bindHoldButton(button, property, direction, immediate) {
+    button.addEventListener("pointerdown", (event) => {
+      if (!game.active || game.paused || game.ended) return;
+      event.preventDefault();
+      controls[property] = direction;
+      immediate();
+      button.setPointerCapture?.(event.pointerId);
+    });
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) immediate();
+    });
+  }
+
+  function showMenu() {
+    game.active = false;
+    game.paused = false;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    rideScreen.hidden = true;
+    levelSelectScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    menuScreen.hidden = false;
+    playButton.focus();
+  }
+
+  function showLevelSelect() {
+    game.active = false;
+    game.paused = false;
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+    menuScreen.hidden = true;
+    rideScreen.hidden = true;
+    instructionsScreen.hidden = true;
+    levelSelectScreen.hidden = false;
+    renderLevelSelection();
+    levelGrid.querySelector(".level-card:not(:disabled)")?.focus();
+  }
+
+  function animate(timestamp) {
+    if (!lastFrame) lastFrame = timestamp;
+    const delta = Math.min((timestamp - lastFrame) / 1000, 0.05);
+    lastFrame = timestamp;
+    if (!reduceMotion.matches && !(game.active && (game.paused || game.ended))) visualTime += delta;
+    updateGame(delta);
+    drawScene();
+    animationFrame = window.requestAnimationFrame(animate);
+  }
+
+  playButton.addEventListener("click", showLevelSelect);
+  levelMenuButton.addEventListener("click", showMenu);
+  instructionsPlay.addEventListener("click", showLevelSelect);
+  backButton.addEventListener("click", showLevelSelect);
+  overlayBackButton.addEventListener("click", showLevelSelect);
+  restartButton.addEventListener("click", () => startLevel(game.currentLevel));
+  nextLevelButton.addEventListener("click", () => startLevel(game.currentLevel + 1));
+  pauseButton.addEventListener("click", () => setPaused(true));
+  resumeButton.addEventListener("click", () => setPaused(false));
+  instructionsButton.addEventListener("click", () => {
+    instructionsScreen.hidden = false;
+    closeInstructions.focus();
+  });
+  closeInstructions.addEventListener("click", () => {
+    instructionsScreen.hidden = true;
+    instructionsButton.focus();
+  });
+  instructionsScreen.addEventListener("click", (event) => {
+    if (event.target === instructionsScreen) {
+      instructionsScreen.hidden = true;
+      instructionsButton.focus();
+    }
+  });
+  bindHoldButton(fastButton, "wheel", 1, () => adjustSelectedWheel(2));
+  bindHoldButton(slowButton, "wheel", -1, () => adjustSelectedWheel(-2));
+  bindHoldButton(balanceLeft, "balance", -1, () => steerCable(-1, 3));
+  bindHoldButton(balanceRight, "balance", 1, () => steerCable(1, 3));
+  lowerLever.addEventListener("click", () => switchLever("lower"));
+  upperLever.addEventListener("click", () => switchLever("upper"));
+  window.addEventListener("pointerup", () => { controls.wheel = 0; controls.balance = 0; });
+  window.addEventListener("pointercancel", () => { controls.wheel = 0; controls.balance = 0; });
+  window.addEventListener("blur", () => {
+    controls.wheel = 0;
+    controls.balance = 0;
+    pressedKeys.clear();
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !instructionsScreen.hidden) {
+      instructionsScreen.hidden = true;
+      instructionsButton.focus();
+      return;
+    }
+    if (!game.active || game.ended) return;
+    if (event.code === "Space" || event.key === "Escape") {
+      event.preventDefault();
+      if (game.paused && event.key === "Escape") showLevelSelect();
+      else setPaused(!game.paused);
+      return;
+    }
+    if (game.paused) return;
+    if (/^[1-5]$/.test(event.key)) {
+      selectWheel(Number(event.key) - 1);
+      return;
+    }
+    if (event.key.toLowerCase() === "q") {
+      switchLever("lower");
+      return;
+    }
+    if (event.key.toLowerCase() === "e") {
+      switchLever("upper");
+      return;
+    }
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      event.preventDefault();
+      pressedKeys.add(event.key);
+      if (!event.repeat) {
+        if (event.key === "ArrowUp") adjustSelectedWheel(2);
+        if (event.key === "ArrowDown") adjustSelectedWheel(-2);
+        if (event.key === "ArrowLeft") steerCable(-1, 3);
+        if (event.key === "ArrowRight") steerCable(1, 3);
+      }
+    }
+  });
+  window.addEventListener("keyup", (event) => pressedKeys.delete(event.key));
+  window.addEventListener("resize", resizeCanvas);
+  reduceMotion.addEventListener?.("change", () => { lastFrame = 0; });
+  window.addEventListener("pagehide", () => window.cancelAnimationFrame(animationFrame), { once: true });
+
+  renderLevelSelection();
+  resizeCanvas();
+  animationFrame = window.requestAnimationFrame(animate);
+})();
