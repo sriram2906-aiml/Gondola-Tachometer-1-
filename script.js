@@ -1069,6 +1069,7 @@
       return;
     }
     if (!game.active || game.ended) return;
+    if (event.code === "Space" && event.repeat) return;
     if (event.code === "Space" || event.key === "Escape") {
       event.preventDefault();
       if (game.paused && event.key === "Escape") showLevelSelect();
