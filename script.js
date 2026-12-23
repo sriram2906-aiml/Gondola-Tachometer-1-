@@ -689,6 +689,7 @@
   function startLevel(index) {
     if (index < 0 || index >= LEVELS.length || index + 1 > progress.unlockedLevel) return;
     const level = LEVELS[index];
+    selectedLevel = index;
     game.active = true;
     game.paused = false;
     game.ended = false;
@@ -725,8 +726,8 @@
     rideScreen.hidden = false;
     rideOverlay.hidden = true;
     resultStars.hidden = true;
-    rideTitle.textContent = level.id === 1 ? "Keep it\nin the green." : level.id === 4 ? "Hold the line." : "Steady the summit.";
-    rideTitle.innerHTML = rideTitle.textContent.replace("\n", "<br>");
+    if (level.id === 1) rideTitle.replaceChildren(document.createTextNode("Keep it"), document.createElement("br"), document.createTextNode("in the green."));
+    else rideTitle.textContent = level.id === 4 ? "Hold the line." : "Steady the summit.";
     setRideStatus(level.description);
     renderWheelTabs();
     updateRideUI();
