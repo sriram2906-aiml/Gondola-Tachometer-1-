@@ -546,21 +546,70 @@
   }
 
   function showRide() {
+    Object.assign(game, {
+      active: true,
+      paused: false,
+      ended: false,
+      speed: 50,
+      progress: 0,
+      timeLeft: 130,
+      score: 0,
+      lives: 3,
+      elapsed: 0,
+      sway: 2,
+      wheelRotation: 0,
+      passedHazards: new Set()
+    });
+    rideControls.heldDirection = 0;
+    pressedKeys.clear();
     instructionsScreen.hidden = true;
     menuScreen.hidden = true;
     rideScreen.hidden = false;
-    backButton.focus();
+    rideOverlay.hidden = true;
+    setRideStatus("Hold a steady speed through the marked cable supports.");
+    updateRideUI();
+    fastButton.focus();
   }
 
   function showMenu() {
+    game.active = false;
+    game.paused = false;
+    rideControls.heldDirection = 0;
+    pressedKeys.clear();
+    rideOverlay.hidden = true;
     rideScreen.hidden = true;
     menuScreen.hidden = false;
     playButton.focus();
   }
 
+  function bindSpeedButton(button, direction) {
+    button.addEventListener("pointerdown", (event) => {
+      if (!game.active || game.paused || game.ended) return;
+      event.preventDefault();
+      rideControls.heldDirection = direction;
+      adjustSpeed(direction * 2);
+      button.setPointerCapture?.(event.pointerId);
+    });
+    button.addEventListener("click", (event) => {
+      if (event.detail === 0) adjustSpeed(direction * 2);
+    });
+  }
+
   playButton.addEventListener("click", showRide);
   instructionsPlay.addEventListener("click", showRide);
   backButton.addEventListener("click", showMenu);
+  bindSpeedButton(fastButton, 1);
+  bindSpeedButton(slowButton, -1);
+  window.addEventListener("pointerup", () => { rideControls.heldDirection = 0; });
+  window.addEventListener("pointercancel", () => { rideControls.heldDirection = 0; });
+  window.addEventListener("blur", () => {
+    rideControls.heldDirection = 0;
+    pressedKeys.clear();
+  });
+  pauseButton.addEventListener("click", () => setPaused(true));
+  resumeButton.addEventListener("click", () => setPaused(false));
+  restartButton.addEventListener("click", showRide);
+  overlayBackButton.addEventListener("click", showMenu);
   instructionsButton.addEventListener("click", () => {
     instructionsScreen.hidden = false;
     closeInstructions.focus();
@@ -579,8 +628,30 @@
     if (event.key === "Escape" && !instructionsScreen.hidden) {
       instructionsScreen.hidden = true;
       instructionsButton.focus();
+      return;
+    }
+    if (!game.active || game.ended) return;
+    if (event.code === "Space" || event.key === "Escape") {
+      event.preventDefault();
+      if (game.paused && event.key === "Escape") showMenu();
+      else setPaused(!game.paused);
+      return;
+    }
+    const directions = {
+      ArrowUp: 1,
+      ArrowRight: 1,
+      ArrowDown: -1,
+      ArrowLeft: -1
+    };
+    if (Object.prototype.hasOwnProperty.call(directions, event.key)) {
+      event.preventDefault();
+      if (!game.paused) {
+        pressedKeys.add(event.key);
+        if (!event.repeat) adjustSpeed(directions[event.key] * 2);
+      }
     }
   });
+  window.addEventListener("keyup", (event) => pressedKeys.delete(event.key));
   window.addEventListener("resize", resizeCanvas);
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener?.("change", () => {
     lastFrame = 0;
