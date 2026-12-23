@@ -29,13 +29,25 @@
         <p class="intro-copy">A little fresh air. A lot of mountain.<br>Take the scenic route.</p>
         <div class="menu-actions">
           <button class="button button-primary" id="play-button" type="button">
-            <span>Ride the gondola</span><span class="button-arrow" aria-hidden="true">↗</span>
+            <span>Select a line</span><span class="button-arrow" aria-hidden="true">↗</span>
           </button>
           <button class="button button-secondary" id="instructions-button" type="button">
             <span class="play-icon" aria-hidden="true">▶</span> How to ride
           </button>
         </div>
         <p class="menu-footnote"><span aria-hidden="true">✳</span> THE LONG WAY UP IS THE BEST WAY</p>
+      </section>
+
+      <section class="level-select-screen" id="level-select-screen" aria-labelledby="level-select-title" hidden>
+        <div class="level-select-heading">
+          <p class="eyebrow"><span class="eyebrow-line"></span> PICK YOUR ROUTE</p>
+          <h2 id="level-select-title">Five lines.<br>One summit.</h2>
+          <p>Complete a line to unlock the next challenge.</p>
+        </div>
+        <div class="level-grid" id="level-grid" aria-label="Available levels"></div>
+        <button class="button button-secondary level-menu-button" id="level-menu-button" type="button">
+          <span aria-hidden="true">←</span> Main menu
+        </button>
       </section>
 
       <section class="ride-screen" id="ride-screen" aria-labelledby="ride-title" hidden>
