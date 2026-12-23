@@ -390,14 +390,20 @@
     }
 
     drawCableway();
-    drawControlPanel();
+    if (game.active) {
+      drawHazards();
+      drawPlayerCar();
+    } else {
+      drawControlPanel();
+    }
   }
 
   function animate(timestamp) {
     if (!lastFrame) lastFrame = timestamp;
     const elapsed = Math.min((timestamp - lastFrame) / 1000, 0.05);
     lastFrame = timestamp;
-    time += reduceMotion.matches ? 0 : elapsed;
+    if (!reduceMotion.matches && !(game.active && (game.paused || game.ended))) time += elapsed;
+    updateGame(elapsed);
     drawScene();
     animationFrame = window.requestAnimationFrame(animate);
   }
