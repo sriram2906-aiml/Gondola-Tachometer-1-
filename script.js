@@ -105,6 +105,8 @@
   const upperLever = document.querySelector("#upper-lever");
   const leverWarning = document.querySelector("#lever-warning");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const audioToggle = document.querySelector("#audio-toggle");
+  const audioLabel = document.querySelector("#audio-label");
 
   let width = 0;
   let height = 0;
@@ -114,6 +116,10 @@
   let visualTime = 0;
   let selectedLevel = 0;
   let storageAvailable = true;
+  let audioMuted = false;
+  let audioContext = null;
+  let musicNodes = [];
+  let musicTimer = null;
   const pressedKeys = new Set();
   const controls = { wheel: 0, balance: 0 };
   const supportPositions = [0.28, 0.55, 0.82];
@@ -168,6 +174,94 @@
 
   function clamp(value, minimum, maximum) {
     return Math.max(minimum, Math.min(maximum, value));
+  }
+
+  function ensureAudio() {
+    if (audioMuted) return null;
+    if (!audioContext) {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      audioContext = new AudioContext();
+    }
+    if (audioContext.state === "suspended") audioContext.resume();
+    return audioContext;
+  }
+
+  function playTone(frequency, duration = 0.12, volume = 0.035, type = "sine", delay = 0) {
+    const context = ensureAudio();
+    if (!context) return;
+    const start = context.currentTime + delay;
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  function playEffect(name) {
+    if (audioMuted) return;
+    if (name === "adjust") playTone(180, 0.07, 0.018, "triangle");
+    if (name === "balance") playTone(125, 0.09, 0.014, "sine");
+    if (name === "support") {
+      playTone(330, 0.16, 0.026, "triangle");
+      playTone(440, 0.18, 0.018, "triangle", 0.07);
+    }
+    if (name === "fault") {
+      playTone(110, 0.24, 0.045, "sawtooth");
+      playTone(82, 0.32, 0.032, "sawtooth", 0.09);
+    }
+    if (name === "win") {
+      playTone(392, 0.22, 0.04, "triangle");
+      playTone(523, 0.22, 0.04, "triangle", 0.12);
+      playTone(659, 0.34, 0.04, "triangle", 0.24);
+    }
+    if (name === "lever") playTone(260, 0.09, 0.022, "square");
+  }
+
+  function startMusic() {
+    if (audioMuted) return;
+    ensureAudio();
+    stopMusic();
+    const context = ensureAudio();
+    if (!context) return;
+    const master = context.createGain();
+    master.gain.value = 0.018;
+    master.connect(context.destination);
+    musicNodes = [master];
+    const notes = [130.81, 164.81, 196, 164.81, 146.83, 174.61, 196, 174.61];
+    let index = 0;
+    const schedule = () => {
+      if (audioMuted || !game.active || game.paused || game.ended) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = notes[index % notes.length];
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.7, context.currentTime + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 1.55);
+      oscillator.connect(gain);
+      gain.connect(master);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 1.6);
+      index += 1;
+    };
+    schedule();
+    musicTimer = window.setInterval(schedule, 1700);
+  }
+
+  function stopMusic() {
+    if (musicTimer) window.clearInterval(musicTimer);
+    musicTimer = null;
+    musicNodes.forEach((node) => {
+      try { node.disconnect(); } catch (error) { /* already disconnected */ }
+    });
+    musicNodes = [];
   }
 
   function resizeCanvas() {
@@ -281,6 +375,15 @@
       const rotation = wheel?.phase || visualTime * (0.55 + index * 0.12);
       const warning = Boolean(wheel && wheel.speed >= level.warningAt);
       drawWheel(x, y, radius, rotation, warning);
+      if (warning) {
+        ctx.save();
+        ctx.globalAlpha = 0.16 + Math.sin(visualTime * 5) * 0.06;
+        ctx.fillStyle = "#f07d68";
+        ctx.beginPath();
+        ctx.arc(x, y, radius * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       ctx.fillStyle = "rgba(35, 44, 51, .88)";
       ctx.fillRect(x - radius * 1.5, y - radius - 16, radius * 3, 10);
       ctx.fillRect(x - radius * 1.1, y - radius - 24, radius * 2.2, 9);
@@ -366,6 +469,32 @@
     }
   }
 
+  function drawWindParticles(level) {
+    if (!level.wind || reduceMotion.matches) return;
+    const intensity = level.wind / 27;
+    ctx.save();
+    ctx.fillStyle = level.storm ? "rgba(221, 234, 232, .48)" : "rgba(247, 245, 239, .42)";
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = 1;
+    const direction = game.wind >= 0 ? 1 : -1;
+    for (let particle = 0; particle < Math.ceil(8 + intensity * 18); particle += 1) {
+      const speed = 30 + particle * 7 + intensity * 18;
+      const x = (visualTime * speed * direction + particle * width * 0.071) % (width + 80) - 40;
+      const y = height * (0.19 + (particle * 0.071) % 0.58);
+      const length = 4 + intensity * (particle % 5);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + direction * length, y + Math.sin(visualTime * 2 + particle) * 2);
+      ctx.stroke();
+      if (particle % 4 === 0) {
+        ctx.beginPath();
+        ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawSupports() {
     supportPositions.forEach((position, index) => {
       const x = width * (0.23 + position * 0.72);
@@ -389,10 +518,10 @@
   }
 
   function drawClouds(level) {
-    if (!level.wind) return;
     const time = reduceMotion.matches ? 0 : visualTime;
-    for (let cloud = 0; cloud < 4; cloud += 1) {
-      const x = ((time * level.cloudSpeed * width + cloud * width * 0.34) % (width * 1.4)) - width * 0.2;
+    const cloudCount = level.storm ? 5 : level.wind ? 4 : 3;
+    for (let cloud = 0; cloud < cloudCount; cloud += 1) {
+      const x = ((time * level.cloudSpeed * width + cloud * width * 0.38) % (width * 1.42)) - width * 0.21;
       const y = height * (0.11 + (cloud % 3) * 0.065);
       const scale = Math.min(width, height) * (level.storm ? 0.075 : 0.06);
       ctx.fillStyle = level.storm ? "rgba(35, 48, 63, .55)" : "rgba(239, 239, 228, .36)";
@@ -464,6 +593,16 @@
     ctx.fillRect(width * 0.1, surface - 30, width * 0.8, 8);
     ctx.fillRect(width * 0.13, surface - 22, width * 0.045, 30);
     ctx.fillRect(width * 0.82, surface - 22, width * 0.045, 30);
+    if (!reduceMotion.matches) {
+      ctx.fillStyle = "rgba(210, 241, 240, .48)";
+      for (let bubble = 0; bubble < 18; bubble += 1) {
+        const x = (bubble * 83 + visualTime * (10 + bubble % 4)) % width;
+        const rise = (visualTime * (12 + bubble % 3) + bubble * 27) % 58;
+        ctx.beginPath();
+        ctx.arc(x, surface + 10 - rise * 0.55, 1 + bubble % 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
   }
 
   function drawScene() {
@@ -495,6 +634,7 @@
     }
 
     drawClouds(level);
+    drawWindParticles(level);
     drawMountain([
       [-width * 0.14, height * 0.55], [width * 0.12, height * 0.25],
       [width * 0.23, height * 0.42], [width * 0.39, height * 0.11],
