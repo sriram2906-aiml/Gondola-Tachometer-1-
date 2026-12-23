@@ -212,6 +212,86 @@
     }
   }
 
+  function trackX(progress) {
+    return width * (0.23 + progress * 0.72);
+  }
+
+  function getPlayerPosition(progress = game.progress) {
+    const x = trackX(progress);
+    const sway = Math.sin(game.elapsed * 2.4 + progress * 9) * game.sway;
+    const carWidth = Math.max(34, Math.min(width, height) * 0.066);
+    const carHeight = carWidth * 0.73;
+    const hangerY = cableY(x) + carHeight * 0.43;
+    return {
+      x: x + sway,
+      y: hangerY + Math.sin(game.elapsed * 2.4 + progress * 9) * game.sway * 0.22,
+      width: carWidth,
+      height: carHeight
+    };
+  }
+
+  function drawHazards() {
+    hazardPositions.forEach((position, index) => {
+      const x = trackX(position);
+      const y = cableY(x);
+      const passed = game.passedHazards.has(index);
+      ctx.save();
+      ctx.globalAlpha = passed ? 0.48 : 0.95;
+      ctx.strokeStyle = passed ? "#9dc19f" : "#f08c69";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(x, y + 9, 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = passed ? "#9dc19f" : "#f08c69";
+      polygon([[x, y - 10], [x - 6, y - 1], [x + 6, y - 1]], passed ? "#9dc19f" : "#f08c69");
+      ctx.fillStyle = "#182634";
+      ctx.font = "700 7px 'DM Sans', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(passed ? "✓" : "!", x, y - 3);
+      ctx.restore();
+    });
+  }
+
+  function drawPlayerCar() {
+    const car = getPlayerPosition();
+    const centerY = car.y;
+    ctx.strokeStyle = "rgba(31, 39, 45, .92)";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(car.x, cableY(car.x));
+    ctx.lineTo(car.x, centerY);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(car.x, centerY);
+    ctx.fillStyle = "#e89a69";
+    ctx.strokeStyle = "#f4d0ad";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-car.width / 2, 0);
+    ctx.lineTo(-car.width * 0.42, -car.height * 0.49);
+    ctx.quadraticCurveTo(0, -car.height * 0.68, car.width * 0.42, -car.height * 0.49);
+    ctx.lineTo(car.width / 2, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(50, 76, 91, .94)";
+    ctx.fillRect(-car.width * 0.32, -car.height * 0.43, car.width * 0.2, car.height * 0.26);
+    ctx.fillRect(car.width * 0.12, -car.height * 0.43, car.width * 0.2, car.height * 0.26);
+    ctx.fillStyle = "#fff0db";
+    ctx.fillRect(-car.width * 0.35, 1, car.width * 0.7, 2.5);
+    ctx.restore();
+  }
+
+  function rectanglesOverlap(first, second) {
+    return first.x < second.x + second.width &&
+      first.x + first.width > second.x &&
+      first.y < second.y + second.height &&
+      first.y + first.height > second.y;
+  }
+
   function drawControlPanel() {
     const compact = width < 760;
     const panelWidth = compact ? 112 : 142;
