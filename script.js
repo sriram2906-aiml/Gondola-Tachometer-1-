@@ -127,7 +127,7 @@
   };
 
   function loadProgress() {
-    const empty = { unlockedLevel: 1, bestScores: {}, stars: {} };
+    const empty = { unlockedLevel: 5, bestScores: {}, stars: {} };
     try {
       const saved = JSON.parse(window.localStorage.getItem(SAVE_KEY) || "null");
       if (!saved || typeof saved !== "object") return empty;
@@ -139,11 +139,8 @@
         if (Number.isFinite(score) && score >= 0) bestScores[level.id] = Math.floor(score);
         if (Number.isInteger(count) && count >= 1 && count <= 3) stars[level.id] = count;
       }
-      const unlockedLevel = Number(saved.unlockedLevel);
       return {
-        unlockedLevel: Number.isInteger(unlockedLevel)
-          ? Math.max(1, Math.min(LEVELS.length, unlockedLevel))
-          : 1,
+        unlockedLevel: LEVELS.length,
         bestScores,
         stars
       };
