@@ -112,6 +112,32 @@ button { color: inherit; }
   box-shadow: 0 0 10px rgba(167, 200, 169, .7);
 }
 
+.topbar-tools { display: flex; align-items: center; gap: 17px; }
+.audio-toggle {
+  display: inline-flex;
+  height: 31px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 9px;
+  border: 1px solid rgba(247, 245, 239, .18);
+  border-radius: 3px;
+  color: rgba(247, 245, 239, .72);
+  background: rgba(12, 22, 35, .26);
+  cursor: pointer;
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  backdrop-filter: blur(6px);
+}
+.audio-toggle:hover, .audio-toggle:focus-visible { border-color: var(--orange); color: var(--cream); outline: none; }
+.audio-bars { display: flex; height: 12px; align-items: flex-end; gap: 2px; }
+.audio-bars i { display: block; width: 2px; background: #e9b38b; border-radius: 2px; animation: audio-bar .75s ease-in-out infinite alternate; }
+.audio-bars i:nth-child(1) { height: 5px; }
+.audio-bars i:nth-child(2) { height: 11px; animation-delay: -.25s; }
+.audio-bars i:nth-child(3) { height: 8px; animation-delay: -.5s; }
+.audio-toggle[aria-pressed="true"] .audio-bars i { height: 2px; animation: none; background: rgba(247, 245, 239, .42); }
+@keyframes audio-bar { to { height: 12px; } }
+
 .menu-screen {
   position: absolute;
   top: 50%;
@@ -301,6 +327,16 @@ h1 span { color: #e9b38b; font-weight: 400; }
   box-shadow: 0 15px 50px rgba(8, 15, 24, .18);
   backdrop-filter: blur(12px);
 }
+.ride-hud::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38px;
+  height: 2px;
+  content: "";
+  background: var(--orange);
+  box-shadow: 0 0 16px rgba(231, 163, 110, .58);
+}
 
 .hud-stats { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 15px; border-bottom: 1px solid rgba(247, 245, 239, .14); }
 .hud-stats > div { display: grid; gap: 5px; }
@@ -312,6 +348,16 @@ h1 span { color: #e9b38b; font-weight: 400; }
 .objective-track, .water-track { height: 5px; overflow: hidden; border-radius: 4px; background: rgba(247, 245, 239, .14); }
 .objective-track { margin-top: 6px; }
 .objective-track span, .water-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: #9dc19f; transition: width .15s linear; }
+.objective-track { position: relative; }
+.objective-track::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1px;
+  height: 100%;
+  content: "";
+  background: rgba(247, 245, 239, .24);
+}
 .wheel-tabs { display: flex; gap: 5px; margin-top: 12px; overflow-x: auto; scrollbar-width: thin; }
 .wheel-tab { display: grid; min-width: 42px; flex: 1; gap: 3px; justify-items: center; padding: 5px 3px; border: 1px solid rgba(247, 245, 239, .2); border-radius: 3px; color: rgba(247, 245, 239, .75); background: rgba(247, 245, 239, .04); cursor: pointer; }
 .wheel-tab span:first-child { font-size: 7px; font-weight: 700; letter-spacing: .08em; }
@@ -453,6 +499,9 @@ h1 span { color: #e9b38b; font-weight: 400; }
   }
   .topbar { padding: 22px 6%; }
   .season-label { font-size: 7px; letter-spacing: .1em; }
+  .topbar-tools { gap: 8px; }
+  .topbar-tools .season-label { display: none; }
+  .audio-toggle { height: 29px; }
   .menu-screen {
     top: auto;
     bottom: 12%;
