@@ -103,7 +103,10 @@
     const endX = width * 1.06;
     const endY = height * 0.15;
     const progress = Math.max(0, Math.min(1, (x - startX) / (endX - startX)));
-    return startY + (endY - startY) * progress;
+    const sway = game.active
+      ? Math.sin(game.elapsed * 1.7 + progress * 5) * game.sway * 0.55
+      : 0;
+    return startY + (endY - startY) * progress + sway;
   }
 
   function drawWheel(x, y, radius, rotation) {
@@ -150,23 +153,30 @@
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(firstX, startY + 2);
-    ctx.lineTo(lastX, endY + 2);
+    for (let segment = 1; segment <= 32; segment += 1) {
+      const x = firstX + (lastX - firstX) * segment / 32;
+      ctx.lineTo(x, cableY(x) + 2);
+    }
     ctx.stroke();
     ctx.strokeStyle = "rgba(216, 205, 184, .8)";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(firstX, startY);
-    ctx.lineTo(lastX, endY);
+    for (let segment = 1; segment <= 32; segment += 1) {
+      const x = firstX + (lastX - firstX) * segment / 32;
+      ctx.lineTo(x, cableY(x));
+    }
     ctx.stroke();
 
-    drawWheel(wheelX, wheelY, wheelRadius, time * 0.75);
+    drawWheel(wheelX, wheelY, wheelRadius, game.active ? game.wheelRotation : time * 0.75);
     ctx.fillStyle = "rgba(35, 44, 51, .88)";
     ctx.fillRect(wheelX - wheelRadius * 1.5, wheelY - wheelRadius - 16, wheelRadius * 3, 10);
     ctx.fillRect(wheelX - wheelRadius * 1.1, wheelY - wheelRadius - 24, wheelRadius * 2.2, 9);
 
     const carCount = width < 600 ? 3 : 4;
     for (let car = 0; car < carCount; car += 1) {
-      const progress = ((time * 0.035 + car / carCount) % 1);
+      const movement = game.active ? game.elapsed * game.speed * 0.0015 : time * 0.035;
+      const progress = ((movement + car / carCount) % 1);
       const x = width * (0.23 + progress * 0.72);
       const y = cableY(x);
       const carWidth = Math.max(30, Math.min(width, height) * 0.058);
