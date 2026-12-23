@@ -778,7 +778,7 @@
     }
     game.balance *= 0.62;
     setRideStatus(`${message} · ${game.lives} cable ${game.lives === 1 ? "life" : "lives"} left.`, "danger");
-    if (game.lives === 0) finishGame(false);
+    if (game.lives === 0) showResult(false);
   }
 
   function playerBounds(progressPosition) {
